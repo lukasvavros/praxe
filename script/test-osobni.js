@@ -426,8 +426,15 @@
     };
 
     // Přesná velikost a umístění SVG podle obrazovky, jako v Testu 3.
+    // SVG se na obrazovce zobrazuje se zachovaným poměrem stran uvnitř svého
+    // obdélníku. Canvas by ho do obdélníku roztáhl, proto ho usadíme stejně.
+    const fit = (img, x, y, w, h) => {
+      const k = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+      const dw = img.naturalWidth * k, dh = img.naturalHeight * k;
+      return [x + (w - dw) / 2, y + (h - dh) / 2, dw, dh];
+    };
     const base = position(uno);
-    ctx.drawImage(uno, base.x, base.y, base.w, base.h);
+    ctx.drawImage(uno, ...fit(uno, base.x, base.y, base.w, base.h));
 
     // Canvas obsahuje vodiče nakreslené žákem ve stejných souřadnicích.
     ctx.drawImage(wires, 0, 0, W, H);
@@ -453,7 +460,7 @@
       ctx.translate(rect.left + rect.width / 2 - canvasRect.left,
                     rect.top + rect.height / 2 - canvasRect.top);
       ctx.rotate(rotation * Math.PI / 180);
-      ctx.drawImage(img, -width / 2, -height / 2, width, height);
+      ctx.drawImage(img, ...fit(img, -width / 2, -height / 2, width, height));
       ctx.restore();
     }
 

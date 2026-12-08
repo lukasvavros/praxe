@@ -45,7 +45,7 @@
       if(q.type==='draw')return (a.components||[]).length>0 && (a.wires||[]).length>0;
       return false;
     }).length;
-    $('progress-label').textContent=`Vyplněno ${answered} ze 17 úloh · odpovědi se ukládají průběžně`;
+    $('progress-label').textContent=`Vyplněno ${answered} ze 17 úloh`;
     $('progress-bar').style.width=(answered/17*100)+'%';
   }
   function makeTextCode(code){return `<pre class="code"><code>${esc(code)}</code></pre>`;}
@@ -62,7 +62,7 @@
       body=`<textarea class="free-answer" data-free rows="6" placeholder="Napiš svoji odpověď…">${esc(a.text||'')}</textarea>`;
     } else if(q.type==='draw') {
       const needed=q.required||{};
-      body=`<p class="hint">Dokresli zapojení na stejném podkladu Arduino UNO jako v Testu 3. Potřebuješ <strong>${needed.led}× LED a ${needed.resistor}× rezistor</strong>. Každá externí LED má vlastní sériový rezistor. Za schéma lze získat 5 bodů.</p>
+      body=`<p class="hint">Dokresli zapojení na podkladu Arduino UNO. Potřebuješ <strong>${needed.led}× LED a ${needed.resistor}× rezistor</strong>. Každá externí LED má vlastní sériový rezistor. Za schéma lze získat 5 bodů.</p>
       <section class="test3-sketch" aria-label="Kreslení zapojení">
         <div class="test3-component-tools"><strong>Vložit součástku:</strong> <button type="button" data-symbol-add="led">LED</button> <button type="button" data-symbol-add="resistor">Rezistor</button> <button type="button" data-symbol-action="rotate">↻ Otočit</button> <button type="button" data-symbol-action="delete">Smazat součástku</button></div>
         <div class="test3-draw-tools"><button type="button" data-draw-tool="move">Přesunout součástky</button><button type="button" data-draw-tool="line" aria-pressed="true">Čára</button><button type="button" data-draw-tool="erase">Guma</button><button type="button" data-draw-action="undo">↶ Zpět</button><button type="button" data-draw-action="clear">Vymazat</button>
@@ -88,10 +88,10 @@
     $('paper').hidden=false;
     $('generation').hidden=true;
     $('submit').disabled=!!state.submitted || PREVIEW;
-    if(state.submitted){$('sent-result').hidden=false;$('sent-result').textContent='Tento test již byl odevzdán: '+(state.savedPath||'');}
+    if(state.submitted){$('sent-result').hidden=false;$('sent-result').textContent='Tento test již byl odevzdán.';}
     document.querySelectorAll('[data-type="draw"]').forEach(card=>init(card));
     mark();
-    status('Osobní varianta je připravena. Odpovědi se ukládají do tohoto prohlížeče.');
+    status('Osobní varianta je připravena.');
   }
   function bindAnswers(){
     $('questions').addEventListener('input',ev=>{
@@ -114,6 +114,8 @@
       card.querySelectorAll('button[data-line]').forEach(b=>b.classList.toggle('selected',b===line));save();mark();
     });
   }
+  // Přímá úprava ověřeného kreslicího nástroje Testu 3:
+  // stejné nástroje, SVG značky, samostatná vrstva vodičů, 1080 × 660 px.
   const GRID = 10;
   const SYMBOL_GRID = 20;
   const instances = new WeakSet();
@@ -145,6 +147,8 @@
       symbols: (ans.components || []).map(s => ({...s, type: s.type || s.kind, rotation: s.rotation ?? s.rot ?? 0})),
       strokes: (ans.wires || []).map(w => ({...w}))
     };
+    // Staré automatické vazby se vypnou: polohy vodičů zůstávají
+    // přesně tak, jak je žák nakreslil. Neodhadujeme kontakty SVG.
     for (const stroke of state.strokes) {
       delete stroke.aAnchor;
       delete stroke.bAnchor;
@@ -260,6 +264,7 @@
       if (!selectedSymbol()) { tell('Nejdříve klikněte na součástku.'); return; }
       checkpoint(); state.symbols = state.symbols.filter(s => s.id !== selected);
       selected = null;
+      // Vodiče zůstanou na původní pozici, ale odpojí se od odstraněné značky.
       for(const stroke of state.strokes)for(const end of ['a','b']){
         if(stroke[end+'Anchor'] && !state.symbols.some(s=>s.id===stroke[end+'Anchor'].id))delete stroke[end+'Anchor'];
       }
@@ -280,6 +285,8 @@
     function chooseMode(next) {
       if (locked()) return;
       mode = next;
+      // Důležité: při kreslení i gumování musí události vždy přijímat canvas.
+      // Jinak velký průhledný obdélník SVG značky blokuje kreslení vodičů.
       board.classList.toggle('test3-mode-move', mode === 'move');
       layer.setAttribute('aria-label', mode === 'move' ? 'Přesouvání součástek zapnuto' : 'Součástky uzamčené pro kreslení vodičů');
       tools.querySelectorAll('[data-draw-tool]').forEach(el =>
@@ -362,7 +369,9 @@
 
   }
 
-
+  // Export je shodný s postupem z funkčního Testu 3:
+  // rozměry a pozice vrstev odečítáme z reálných DOM obdélníků,
+  // nikoli jen z předpokládané velikosti SVG a uložených souřadnic.
   async function drawingPng(card) {
     const id = card.dataset.qid;
     const board = card.querySelector('.test3-canvas-board');
@@ -416,7 +425,7 @@
       };
     };
 
-    // Přesná velikost a umístění SVG podle obrazovky.
+    // Přesná velikost a umístění SVG podle obrazovky, jako v Testu 3.
     const base = position(uno);
     ctx.drawImage(uno, base.x, base.y, base.w, base.h);
 
